@@ -1,6 +1,7 @@
 EMBER2024/
 dataset/
 docs/
+benchmark/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
