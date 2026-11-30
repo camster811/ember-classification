@@ -1,0 +1,31 @@
+{
+  "model": "transformer",
+  "config": {
+    "batch_size": 512,
+    "max_epochs": 30,
+    "early_stopping_patience": 5,
+    "learning_rate": 0.0003,
+    "dropout": 0.2,
+    "weight_decay": 0.00017,
+    "token_size": 128,
+    "num_heads": 2,
+    "num_layers": 3
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "val_macro_f1_mean": 0.9385,
+  "val_macro_f1_std": 0.0022,
+  "val_accuracy_mean": 0.9715,
+  "val_accuracy_std": 0.0015,
+  "val_weighted_f1_mean": 0.9713,
+  "val_weighted_f1_std": 0.0015,
+  "test_macro_f1_mean": 0.9417,
+  "test_macro_f1_std": 0.0022,
+  "test_accuracy_mean": 0.9784,
+  "test_accuracy_std": 0.0008,
+  "test_weighted_f1_mean": 0.9785,
+  "test_weighted_f1_std": 0.0007
+}

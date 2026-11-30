@@ -1,0 +1,225 @@
+{
+  "model": "lightgbm_baseline",
+  "split": "test",
+  "num_samples": 144618,
+  "macro_f1": 0.9622189530163284,
+  "accuracy": 0.9866406671368709,
+  "weighted_f1": 0.9866777817340173,
+  "per_family": {
+    "berbew": {
+      "precision": 0.9986,
+      "recall": 0.9999,
+      "f1": 0.9993,
+      "support": 92086
+    },
+    "cosmu": {
+      "precision": 0.9981,
+      "recall": 0.9826,
+      "f1": 0.9903,
+      "support": 9562
+    },
+    "wacatac": {
+      "precision": 0.9257,
+      "recall": 0.9464,
+      "f1": 0.9359,
+      "support": 12238
+    },
+    "upatre": {
+      "precision": 0.9968,
+      "recall": 0.9826,
+      "f1": 0.9897,
+      "support": 6430
+    },
+    "glupteba": {
+      "precision": 0.975,
+      "recall": 0.9613,
+      "f1": 0.9681,
+      "support": 3412
+    },
+    "expiro": {
+      "precision": 0.9808,
+      "recall": 0.9749,
+      "f1": 0.9778,
+      "support": 7966
+    },
+    "flystudio": {
+      "precision": 0.9187,
+      "recall": 0.9226,
+      "f1": 0.9207,
+      "support": 1912
+    },
+    "virut": {
+      "precision": 0.9261,
+      "recall": 0.9348,
+      "f1": 0.9304,
+      "support": 4264
+    },
+    "floxif": {
+      "precision": 0.9879,
+      "recall": 0.9793,
+      "f1": 0.9836,
+      "support": 5508
+    },
+    "blackmoon": {
+      "precision": 0.9508,
+      "recall": 0.9032,
+      "f1": 0.9264,
+      "support": 1240
+    }
+  },
+  "confusion_matrix": [
+    [
+      92080,
+      0,
+      6,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      9396,
+      98,
+      0,
+      0,
+      0,
+      0,
+      68,
+      0,
+      0
+    ],
+    [
+      130,
+      18,
+      11582,
+      12,
+      80,
+      46,
+      98,
+      168,
+      64,
+      40
+    ],
+    [
+      0,
+      0,
+      98,
+      6318,
+      4,
+      0,
+      4,
+      6,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      132,
+      0,
+      3280,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      136,
+      6,
+      0,
+      7766,
+      4,
+      52,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      116,
+      0,
+      0,
+      2,
+      1764,
+      14,
+      0,
+      16
+    ],
+    [
+      0,
+      0,
+      168,
+      0,
+      0,
+      104,
+      4,
+      3986,
+      0,
+      2
+    ],
+    [
+      0,
+      0,
+      104,
+      2,
+      0,
+      0,
+      0,
+      8,
+      5394,
+      0
+    ],
+    [
+      0,
+      0,
+      72,
+      0,
+      0,
+      0,
+      46,
+      2,
+      0,
+      1120
+    ]
+  ],
+  "families": [
+    "berbew",
+    "cosmu",
+    "wacatac",
+    "upatre",
+    "glupteba",
+    "expiro",
+    "flystudio",
+    "virut",
+    "floxif",
+    "blackmoon"
+  ],
+  "train_seconds": 300.0,
+  "best_iteration": 56,
+  "hyperparameters": {
+    "objective": "multiclass",
+    "num_class": 10,
+    "metric": "multi_logloss",
+    "boosting": "gbdt",
+    "learning_rate": 0.1,
+    "num_leaves": 64,
+    "max_depth": -1,
+    "min_data_in_leaf": 10,
+    "bagging_fraction": 0.9,
+    "bagging_freq": 1,
+    "feature_fraction": 0.9,
+    "lambda_l2": 1.0,
+    "seed": 0,
+    "num_threads": 0,
+    "verbosity": -1
+  },
+  "inference_seconds": 0.76,
+  "inference_ms_per_sample": 0.0053
+}

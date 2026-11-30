@@ -1,0 +1,4 @@
+Model,Runs,Val macro-F1,Test macro-F1,Test accuracy,Test weighted-F1,Parameters,Train s (per run),Inference ms/sample
+LightGBM,1,0.9580,0.9622,0.9866,0.9867,—,300,0.0053
+MLP,3,0.9373 ± 0.0021,0.9450 ± 0.0011,0.9790 ± 0.0003,0.9791 ± 0.0003,"4,740,106",28,0.0002
+Transformer,3,0.9385 ± 0.0022,0.9417 ± 0.0022,0.9784 ± 0.0008,0.9785 ± 0.0007,"926,730",110,0.0010
