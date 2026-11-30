@@ -1,0 +1,41 @@
+model,true_family,predicted_as,percent_of_true_family
+LightGBM,flystudio,wacatac,6.07
+LightGBM,blackmoon,wacatac,5.81
+LightGBM,virut,wacatac,3.94
+LightGBM,glupteba,wacatac,3.87
+LightGBM,blackmoon,flystudio,3.71
+MLP,flystudio,wacatac,5.51
+MLP,virut,wacatac,4.58
+MLP,blackmoon,wacatac,4.57
+MLP,blackmoon,flystudio,3.66
+MLP,wacatac,floxif,2.99
+CNN,flystudio,wacatac,4.78
+CNN,virut,wacatac,4.50
+CNN,blackmoon,wacatac,4.03
+CNN,glupteba,wacatac,3.56
+CNN,blackmoon,flystudio,3.17
+LSTM,blackmoon,wacatac,5.11
+LSTM,flystudio,wacatac,4.99
+LSTM,floxif,wacatac,4.78
+LSTM,blackmoon,flystudio,4.03
+LSTM,glupteba,wacatac,3.97
+Transformer,blackmoon,wacatac,5.38
+Transformer,wacatac,virut,5.07
+Transformer,blackmoon,flystudio,4.57
+Transformer,flystudio,wacatac,3.84
+Transformer,virut,wacatac,3.55
+CNN (no dense),blackmoon,wacatac,26.94
+CNN (no dense),flystudio,wacatac,22.14
+CNN (no dense),virut,wacatac,20.95
+CNN (no dense),wacatac,virut,6.24
+CNN (no dense),glupteba,wacatac,6.19
+LSTM (reversed),blackmoon,wacatac,5.11
+LSTM (reversed),flystudio,wacatac,4.92
+LSTM (reversed),virut,wacatac,4.91
+LSTM (reversed),blackmoon,flystudio,3.82
+LSTM (reversed),glupteba,wacatac,3.24
+LSTM (shuffled),blackmoon,wacatac,5.81
+LSTM (shuffled),flystudio,wacatac,5.20
+LSTM (shuffled),virut,wacatac,4.35
+LSTM (shuffled),glupteba,wacatac,3.56
+LSTM (shuffled),blackmoon,flystudio,3.33

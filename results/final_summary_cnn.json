@@ -1,0 +1,30 @@
+{
+  "model": "cnn",
+  "config": {
+    "batch_size": 512,
+    "max_epochs": 30,
+    "early_stopping_patience": 5,
+    "learning_rate": 0.0003,
+    "dropout": 0.5,
+    "weight_decay": 0.00011,
+    "filters": 64,
+    "kernel_size": 5
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "val_macro_f1_mean": 0.9406,
+  "val_macro_f1_std": 0.0017,
+  "val_accuracy_mean": 0.9731,
+  "val_accuracy_std": 0.0004,
+  "val_weighted_f1_mean": 0.973,
+  "val_weighted_f1_std": 0.0004,
+  "test_macro_f1_mean": 0.9472,
+  "test_macro_f1_std": 0.0006,
+  "test_accuracy_mean": 0.9801,
+  "test_accuracy_std": 0.0003,
+  "test_weighted_f1_mean": 0.9802,
+  "test_weighted_f1_std": 0.0003
+}

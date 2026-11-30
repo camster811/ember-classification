@@ -1,0 +1,12 @@
+numpy
+polars
+scikit-learn
+matplotlib
+lightgbm
+tqdm
+# torch: RTX 50-series (Blackwell) GPUs need a CUDA 12.8+ build. Install it first with
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch
+# signify 0.8.1 is pinned: newer versions break thrember's import of SignedPEFile
+signify==0.8.1
+thrember @ git+https://github.com/FutureComputing4AI/EMBER2024

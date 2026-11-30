@@ -1,0 +1,14 @@
+{
+  "trial": 7,
+  "val_macro_f1": 0.94328,
+  "config": {
+    "batch_size": 512,
+    "max_epochs": 30,
+    "early_stopping_patience": 5,
+    "learning_rate": 0.0003,
+    "dropout": 0.5,
+    "weight_decay": 0.00011,
+    "filters": 64,
+    "kernel_size": 5
+  }
+}

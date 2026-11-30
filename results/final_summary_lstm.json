@@ -1,0 +1,30 @@
+{
+  "model": "lstm",
+  "config": {
+    "batch_size": 512,
+    "max_epochs": 30,
+    "early_stopping_patience": 5,
+    "learning_rate": 0.001,
+    "dropout": 0.26,
+    "weight_decay": 0.00015,
+    "hidden_size": 128,
+    "num_layers": 2
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "val_macro_f1_mean": 0.9406,
+  "val_macro_f1_std": 0.0016,
+  "val_accuracy_mean": 0.9731,
+  "val_accuracy_std": 0.001,
+  "val_weighted_f1_mean": 0.9729,
+  "val_weighted_f1_std": 0.001,
+  "test_macro_f1_mean": 0.9432,
+  "test_macro_f1_std": 0.002,
+  "test_accuracy_mean": 0.9789,
+  "test_accuracy_std": 0.001,
+  "test_weighted_f1_mean": 0.9791,
+  "test_weighted_f1_std": 0.001
+}

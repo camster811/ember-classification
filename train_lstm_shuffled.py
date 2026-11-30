@@ -1,0 +1,10 @@
+"""
+Ablation: the LSTM with its feature groups in a fixed random order.
+Reuses the tuned LSTM settings:
+  python tune.py --model lstm_shuffled --final --config-from lstm
+"""
+import train_lstm
+
+
+def train_model(config, *args, **kwargs):
+    return train_lstm.train_model({**config, "group_order": "shuffled"}, *args, **kwargs)
