@@ -16,7 +16,7 @@ Writes to results/analysis/:
   per_family_test_f1.png      heatmap: family x model
   drift_heatmap.png           heatmap: test F1 minus val F1
 
-Run:  python analyze_results.py
+Run:  python -m shared.analyze_results
 """
 import os
 import re
@@ -28,7 +28,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
-from evaluate import results_dir, load_family_names
+from shared.evaluate import results_dir, load_family_names
 
 analysis_dir = os.path.join(results_dir, "analysis")
 model_order = ["lightgbm_baseline", "mlp", "cnn", "lstm", "transformer",

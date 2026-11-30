@@ -1,102 +1,93 @@
 """
-LSTM for 10-family malware classification on the prepared EMBER2024 split.
+CNN for 10-family malware classification on the prepared EMBER2024 split.
 
-EMBER's 12 feature groups are fed to the LSTM as an ordered sequence of 12 time steps,
-following the proposal's order: header-level info -> sections -> imports/exports ->
-strings -> byte statistics. Each group has a different size, so each gets its own linear
-layer that projects it to a common step size first. The LSTM's final hidden state is classified.
-
-EMBER features have no natural order, so the group order is an assumption; the
-ablation wrappers (train_lstm_reversed.py, train_lstm_shuffled.py) test how much it matters.
+The 256-value byte-entropy histogram (columns 263-518) is reshaped into a 16x16 grid
+(entropy bins x byte-value bins) and passed through convolutions, which can pick up local
+patterns typical of packed, encrypted or code-heavy regions. A dense branch handles the
+other 2,312 features, and the two branches are joined before the classifier.
 
 Runs (same as the other models):
-  python train_lstm.py --overfit        # sanity check on 1,000 training samples
-  python train_lstm.py                  # full training run, scored on validation only
-  python tune.py --model lstm           # 12-trial search
-  python tune.py --model lstm --final   # 3-seed final runs with test
+  python -m training.train_cnn --overfit        # sanity check on 1,000 training samples
+  python -m training.train_cnn                  # full training run, scored on validation only
+  python -m shared.tune --model cnn           # 12-trial search
+  python -m shared.tune --model cnn --final   # 3-seed final runs with test
+Ablation (no dense branch): training/ablations/train_cnn_nodense.py
 """
 import os
 import time
-import random
 import argparse
 import numpy as np
 import torch
 import torch.nn as nn
 from sklearn.metrics import f1_score
-from evaluate import evaluate, data_dir, results_dir
-from train_mlp import get_device, load_split, predict, train_one_epoch
-from train_transformer import feature_groups   # (name, size) for all 12 groups, in column order
+from shared.evaluate import evaluate, data_dir, results_dir
+from training.train_mlp import get_device, load_split, predict, train_one_epoch
 
-# Default hyperparameters (tune.py varies hidden_size, num_layers, learning_rate, dropout, weight_decay)
+# Default hyperparameters (tune.py varies filters, kernel_size, learning_rate, dropout, weight_decay)
 default_config = {
     "learning_rate": 3e-4,
-    "hidden_size": 128,
-    "num_layers": 1,
+    "filters": 64,
+    "kernel_size": 3,
     "dropout": 0.2,
     "weight_decay": 1e-4,
-    "group_order": "default",   # "default", "reversed" or "shuffled" (ablation)
+    "use_dense_branch": True,   # set False for the "CNN only" ablation
     "batch_size": 512,
     "max_epochs": 30,
     "early_stopping_patience": 5,
 }
 num_classes = 10
-step_size = 128   # every group is projected to this many values before entering the LSTM
-
-# Proposal order: header-level info -> sections -> imports/exports -> strings -> byte statistics
-default_group_order = [
-    "general", "header", "data_directories", "rich_header", "authenticode", "pe_warnings",
-    "sections",
-    "imports", "exports",
-    "strings",
-    "byte_histogram", "byte_entropy_histogram",
-]
+entropy_start, entropy_end = 263, 519   # byte-entropy histogram columns
+num_features = 2568
+num_other_features = num_features - (entropy_end - entropy_start)   # 2,312
+conv_output_size = 128
+dense_output_size = 256
 
 
-def get_group_order(order_name):
-    if order_name == "default":
-        return list(default_group_order)
-    if order_name == "reversed":
-        return list(reversed(default_group_order))
-    if order_name == "shuffled":
-        shuffled = list(default_group_order)
-        random.Random(0).shuffle(shuffled)   # fixed shuffle, the same every run
-        return shuffled
-    raise ValueError(f"Unknown group_order: {order_name}")
-
-
-class FeatureGroupLSTM(nn.Module):
-    def __init__(self, hidden_size, num_layers, dropout, group_order):
+class EntropyCNN(nn.Module):
+    def __init__(self, filters, kernel_size, dropout, use_dense_branch):
         super().__init__()
-        # Column range of every group in the 2,568-feature vector
-        column_ranges = {}
-        start = 0
-        for name, size in feature_groups:
-            column_ranges[name] = (start, start + size)
-            start += size
-        self.step_ranges = [column_ranges[name] for name in group_order]
+        padding = kernel_size // 2   # keeps the grid size the same through each convolution
+        self.use_dense_branch = use_dense_branch
 
-        # One projection per time step, so groups of different sizes become equal-size steps
-        self.group_to_step = nn.ModuleList(nn.Linear(end - start, step_size) for start, end in self.step_ranges)
-        self.lstm = nn.LSTM(step_size, hidden_size, num_layers=num_layers, batch_first=True,
-                            dropout=dropout if num_layers > 1 else 0.0)   # between-layer dropout needs 2+ layers
-        self.dropout = nn.Dropout(dropout)
-        self.classifier = nn.Linear(hidden_size, num_classes)
+        # Convolution branch: 16x16 -> 8x8 -> 4x4, then flattened to a vector
+        self.conv_branch = nn.Sequential(
+            nn.Conv2d(1, filters, kernel_size, padding=padding), nn.ReLU(),
+            nn.Conv2d(filters, filters, kernel_size, padding=padding), nn.ReLU(),
+            nn.MaxPool2d(2),
+            nn.Conv2d(filters, 2 * filters, kernel_size, padding=padding), nn.ReLU(),
+            nn.MaxPool2d(2),
+            nn.Flatten(),
+            nn.Linear(2 * filters * 4 * 4, conv_output_size), nn.ReLU(), nn.Dropout(dropout),
+        )
+
+        # Dense branch for every feature that isn't the entropy histogram
+        if use_dense_branch:
+            self.dense_branch = nn.Sequential(
+                nn.Linear(num_other_features, dense_output_size), nn.ReLU(), nn.Dropout(dropout))
+            joined_size = conv_output_size + dense_output_size
+        else:
+            joined_size = conv_output_size
+
+        self.classifier = nn.Sequential(
+            nn.Linear(joined_size, 128), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(128, num_classes))
 
     def forward(self, features):
-        # (batch, 2568) -> (batch, 12 steps, step_size)
-        steps = torch.stack([torch.relu(projection(features[:, start:end]))
-                             for projection, (start, end) in zip(self.group_to_step, self.step_ranges)], dim=1)
-        _, (final_hidden, _) = self.lstm(steps)
-        return self.classifier(self.dropout(final_hidden[-1]))   # last layer's final hidden state
+        entropy_grid = features[:, entropy_start:entropy_end].reshape(-1, 1, 16, 16)
+        joined = self.conv_branch(entropy_grid)
+        if self.use_dense_branch:
+            other_features = torch.cat([features[:, :entropy_start], features[:, entropy_end:]], dim=1)
+            joined = torch.cat([joined, self.dense_branch(other_features)], dim=1)
+        return self.classifier(joined)
 
 
 def build_model(config):
-    return FeatureGroupLSTM(config["hidden_size"], config["num_layers"], config["dropout"],
-                            get_group_order(config.get("group_order", "default")))
+    return EntropyCNN(config["filters"], config["kernel_size"], config["dropout"],
+                      config.get("use_dense_branch", True))
 
 
 def train_model(config, X_train, y_train, X_val, y_val, class_weights, device, seed):
-    """Same training loop as the other models: Adam, class-weighted loss, early stopping on val macro-F1."""
+    """Same training loop as the MLP and Transformer: Adam, class-weighted loss, early stopping on val macro-F1."""
     torch.manual_seed(seed)
     model = build_model(config).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"],
@@ -134,7 +125,7 @@ def overfit_check(device):
 
     torch.manual_seed(0)
     model = build_model({**default_config, "dropout": 0.0}).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    optimizer = torch.optim.Adam(model.parameters(), lr=default_config["learning_rate"])
     loss_function = nn.CrossEntropyLoss()
     for epoch in range(1, 101):
         loss = train_one_epoch(model, optimizer, loss_function, X_small, y_small, batch_size=128)
@@ -157,7 +148,6 @@ if __name__ == "__main__":
 
     config = dict(default_config)
     print("Config:", config)
-    print("Group order:", get_group_order(config["group_order"]))
     print("Loading data...")
     X_train, y_train = load_split("train", device)
     X_val, y_val = load_split("val", device)
@@ -169,7 +159,7 @@ if __name__ == "__main__":
     train_seconds = time.time() - start_time
 
     os.makedirs(results_dir, exist_ok=True)
-    model_name = f"lstm_seed{args.seed}"
+    model_name = f"cnn_seed{args.seed}"
     torch.save(model.state_dict(), os.path.join(results_dir, f"{model_name}.pt"))
 
     # Validation only; the test set is used only by tune.py --final

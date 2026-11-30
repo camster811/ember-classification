@@ -1,7 +1,8 @@
 import os
 import thrember
 
-data_dir = os.path.expanduser("~/ML_FinalProject/ember-venv/data")
+repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+data_dir = os.path.join(repo_root, "data")
 
 # Win32 only, train and test splits
 thrember.download_dataset(data_dir, split="train", file_type="Win32")

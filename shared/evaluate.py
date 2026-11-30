@@ -2,7 +2,7 @@
 Shared evaluation for every model in the project (LightGBM baseline, MLP, CNN, LSTM, Transformer).
 
 Usage from any training script:
-    from evaluate import evaluate
+    from shared.evaluate import evaluate
     results = evaluate(y_true, y_pred, model_name="mlp", split_name="val",
                        extra_info={"train_seconds": 812.4, "num_parameters": 1_234_567})
 
@@ -17,8 +17,10 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix
 
-data_dir = os.path.expanduser("~/ML_FinalProject/data/prepared")
-results_dir = os.path.expanduser("~/ML_FinalProject/results")
+# Paths are relative to the repo root (the folder above shared/)
+repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+data_dir = os.path.join(repo_root, "data", "prepared")
+results_dir = os.path.join(repo_root, "results")
 
 # Single-hue blue ramp (light -> dark) for the confusion-matrix heatmap
 blue_ramp = LinearSegmentedColormap.from_list(

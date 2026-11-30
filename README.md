@@ -18,18 +18,30 @@ an **MLP**, a **1D CNN**, an **LSTM** and a **Transformer** over feature groups.
 
 ## Repository layout
 
-The scripts are kept flat in the repo root on purpose, because they import each other by
-module name (for example `train_cnn.py` imports `train_mlp`). Don't move them into
-subfolders.
+```
+data_pipeline/          build the dataset from EMBER2024
+  download_data.py  vectorize_data.py  save_metadata.py
+  check_data.py  family_counts.py  prepare_data.py
+shared/                 code used by every model
+  evaluate.py           metrics, JSON results, confusion-matrix plots, data/results paths
+  tune.py               12-trial random search + final 3-seed runs
+  analyze_results.py    cross-model comparison -> results/analysis/
+training/               one script per model
+  train_lightgbm_baseline.py  train_mlp.py  train_cnn.py  train_lstm.py  train_transformer.py
+  ablations/
+    train_cnn_nodense.py  train_lstm_reversed.py  train_lstm_shuffled.py
+docs/
+  DATA.md               prepared dataset: files, labels, splits, preprocessing, feature layout
+  CNN_LSTM_GUIDE.md     original handoff guide for adding the CNN and LSTM
+  ML_Final_Project_Summary.md
+results/                per-run JSON, confusion matrices, tuning CSVs, best configs
+  analysis/             report, tables and figures
+```
 
-| Area | Files |
-|---|---|
-| Data pipeline | `download_data.py`, `vectorize_data.py`, `save_metadata.py`, `check_data.py`, `family_counts.py`, `prepare_data.py` |
-| Shared code | `evaluate.py` (metrics, JSON results, confusion plots), `tune.py` (random search + final seeds), `analyze_results.py` |
-| Models | `train_lightgbm_baseline.py`, `train_mlp.py`, `train_cnn.py`, `train_lstm.py`, `train_transformer.py` |
-| Ablations | `train_cnn_nodense.py`, `train_lstm_reversed.py`, `train_lstm_shuffled.py` |
-| Docs | `docs/DATA.md` (prepared dataset: files, labels, splits, preprocessing, feature layout), `docs/CNN_LSTM_GUIDE.md`, `ML_Final_Project_Summary.md` |
-| Results | `results/` (per-run JSON, confusion matrices, tuning CSVs, best configs), `results/analysis/` (report, tables, figures) |
+The folders are Python packages, so **run every script as a module from the repo root**
+(`python -m training.train_cnn`, not `python training/train_cnn.py`). That's what lets them
+import each other (e.g. `training.train_cnn` uses helpers from `training.train_mlp` and
+`shared.evaluate`).
 
 Trained weights (`results/*.pt`) and all data are not committed.
 
@@ -43,42 +55,44 @@ pip install torch --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
 ```
 
-The data folder is expected at `~/ML_FinalProject/data` (prepared arrays in
-`~/ML_FinalProject/data/prepared`). Paths are hard-coded near the top of `evaluate.py`
-(`data_dir`, `results_dir`) and of each data script. Edit those lines if your checkout lives
-elsewhere.
+Paths are found from the repo's own location, so a clone works wherever it lives:
 
-> **Note:** `download_data.py`, `vectorize_data.py` and `save_metadata.py` currently point at
-> `~/ML_FinalProject/ember-venv/data`, while `check_data.py`, `family_counts.py` and
-> `prepare_data.py` read from `~/ML_FinalProject/data`. Make them agree before rebuilding the data.
+- `data/` at the repo root holds the raw EMBER files, `.dat` vectors and metadata parquet
+  files (set in each `data_pipeline/` script).
+- `data/prepared/` holds the training arrays, and `results/` the outputs (set in
+  `shared/evaluate.py`: `data_dir`, `results_dir`).
+
+`data/` is not in the repo (tens of GB). Build it with the data pipeline below.
 
 ## Run order
 
+All commands run from the repo root.
+
 ```bash
 # 1. Data
-python download_data.py
-python vectorize_data.py
-python save_metadata.py
-python check_data.py
-python family_counts.py
-python prepare_data.py
+python -m data_pipeline.download_data
+python -m data_pipeline.vectorize_data
+python -m data_pipeline.save_metadata
+python -m data_pipeline.check_data
+python -m data_pipeline.family_counts
+python -m data_pipeline.prepare_data
 
 # 2. Baseline
-python train_lightgbm_baseline.py
+python -m training.train_lightgbm_baseline
 
 # 3. Deep models: repeat for each of mlp, cnn, lstm, transformer
-python train_<model>.py --overfit          # sanity check: can it overfit a small subset?
-python train_<model>.py                    # one run with default settings
-python tune.py --model <model>             # 12-trial random search on validation
-python tune.py --model <model> --final     # 3 seeds of the best config, scored on test
+python -m training.train_<model> --overfit        # sanity check: can it overfit a small subset?
+python -m training.train_<model>                  # one run with default settings
+python -m shared.tune --model <model>             # 12-trial random search on validation
+python -m shared.tune --model <model> --final     # 3 seeds of the best config, scored on test
 
-# 4. Ablations (reuse the tuned configs)
-python tune.py --model cnn_nodense   --final --config-from cnn
-python tune.py --model lstm_reversed --final --config-from lstm
-python tune.py --model lstm_shuffled --final --config-from lstm
+# 4. Ablations (reuse the tuned configs; tune.py finds them in training/ablations/)
+python -m shared.tune --model cnn_nodense   --final --config-from cnn
+python -m shared.tune --model lstm_reversed --final --config-from lstm
+python -m shared.tune --model lstm_shuffled --final --config-from lstm
 
 # 5. Comparison tables and figures -> results/analysis/
-python analyze_results.py
+python -m shared.analyze_results
 ```
 
 ## Results

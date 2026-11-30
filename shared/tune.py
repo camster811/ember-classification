@@ -2,24 +2,24 @@
 Week 3-4: random-search tuning and final 3-seed runs for the MLP and the Transformer.
 
 Tuning (week 3), validation set only:
-  python tune.py --model mlp
-  python tune.py --model transformer
+  python -m shared.tune --model mlp
+  python -m shared.tune --model transformer
 Runs 12 random trials, appends each to results/tuning_<model>.csv as it finishes,
 and saves the best settings to results/best_config_<model>.json.
 If it is interrupted, run the same command again: finished trials are skipped.
 
 Final runs (week 4), the only time the test set is used:
-  python tune.py --model mlp --final
+  python -m shared.tune --model mlp --final
 
-Models: mlp, transformer, cnn, lstm. Each model lives in train_<model>.py and must define
+Models: mlp, transformer, cnn, lstm. Each model lives in training/train_<model>.py and must define
   train_model(config, X_train, y_train, X_val, y_val, class_weights, device, seed)
       -> (model, history, best_epoch)
-where history is a list of {"epoch", "train_loss", "val_macro_f1"} dicts (see train_mlp.py).
+where history is a list of {"epoch", "train_loss", "val_macro_f1"} dicts (see training/train_mlp.py).
 
 Ablations (final runs only), e.g. the CNN without its dense branch:
-  python tune.py --model cnn_nodense --final --config-from cnn
-loads train_cnn_nodense.py, reuses results/best_config_cnn.json, and saves
-cnn_nodense_final_seed<N> results, which analyze_results.py shows as their own row.
+  python -m shared.tune --model cnn_nodense --final --config-from cnn
+loads training/ablations/train_cnn_nodense.py, reuses results/best_config_cnn.json, and saves
+cnn_nodense_final_seed<N> results, which shared/analyze_results.py shows as their own row.
 Retrains the best settings with seeds 1, 2, 3, scores validation + test,
 and saves mean ± std to results/final_summary_<model>.json.
 """
@@ -32,8 +32,8 @@ import argparse
 import importlib
 import numpy as np
 import torch
-from train_mlp import get_device, load_split, predict
-from evaluate import evaluate, data_dir, results_dir
+from training.train_mlp import get_device, load_split, predict
+from shared.evaluate import evaluate, data_dir, results_dir
 
 model_types = ["mlp", "transformer", "cnn", "lstm"]
 num_trials = 12
@@ -86,8 +86,15 @@ def sample_all_configs(model_type):
 
 
 def get_train_model(model_type):
-    """Load train_<model_type>.py and return its train_model function."""
-    return importlib.import_module(f"train_{model_type}").train_model
+    """Load training/train_<model_type>.py (or training/ablations/) and return its train_model function."""
+    for package in ("training", "training.ablations"):
+        module_name = f"{package}.train_{model_type}"
+        try:
+            return importlib.import_module(module_name).train_model
+        except ModuleNotFoundError as error:
+            if error.name != module_name:   # a real missing dependency, not just "not in this folder"
+                raise
+    raise SystemExit(f"No train_{model_type}.py in training/ or training/ablations/")
 
 
 def load_training_data(device):

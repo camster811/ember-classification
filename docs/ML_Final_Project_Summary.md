@@ -59,21 +59,21 @@ Given a malware sample's features, predict which of **10 malware families** it b
 
 ## Data pipeline notes
 - `thrember` vectorization with family labels; metadata saved to parquet (row order matches the `.dat` files). Pin `signify==0.8.1`. Never call `read_vectorized_features` on the full set; memory-map the `.dat` files.
-- `prepare_data.py`: selects the 10 families, newest 15% (by `first_submission_date`) as validation, sign-preserving log scaling + standardization fit on train only; saves `X/y_{train,val,test}.npy`, `scaler.npz`, `class_weights.npy`, `dataset_info.json` to `data/prepared/`.
+- `data_pipeline/prepare_data.py`: selects the 10 families, newest 15% (by `first_submission_date`) as validation, sign-preserving log scaling + standardization fit on train only; saves `X/y_{train,val,test}.npy`, `scaler.npz`, `class_weights.npy`, `dataset_info.json` to `data/prepared/`.
 
 ## Code
 | File | Purpose |
 |---|---|
-| `prepare_data.py` | Build the prepared split |
-| `evaluate.py` | Shared metrics → `results/<model>_<split>.json` + confusion-matrix PNG |
-| `train_lightgbm_baseline.py` | EMBER's family LightGBM config + class weights (CPU) |
-| `train_mlp.py` | MLP + shared helpers (`get_device`, `load_split`, `predict`, `train_one_epoch`) |
-| `train_transformer.py` | Transformer (defines `feature_groups`) |
-| `train_cnn.py` / `train_lstm.py` | CNN (`use_dense_branch` flag) / LSTM (`group_order` flag) |
-| `train_cnn_nodense.py`, `train_lstm_reversed.py`, `train_lstm_shuffled.py` | Ablation wrappers |
-| `tune.py` | 12-trial search per model (resumable) and `--final` 3-seed runs; ablations via `--final --config-from <base>` |
-| `analyze_results.py` | Cross-model analysis → `results/analysis/` (report .md, CSVs, 3 figures) |
-| `CNN_LSTM_GUIDE.md` | Handoff guide for Cameron |
+| `data_pipeline/` | Download, vectorize, metadata, checks, `prepare_data.py` (build the prepared split) |
+| `shared/evaluate.py` | Shared metrics → `results/<model>_<split>.json` + confusion-matrix PNG |
+| `training/train_lightgbm_baseline.py` | EMBER's family LightGBM config + class weights (CPU) |
+| `training/train_mlp.py` | MLP + shared helpers (`get_device`, `load_split`, `predict`, `train_one_epoch`) |
+| `training/train_transformer.py` | Transformer (defines `feature_groups`) |
+| `training/train_cnn.py` / `train_lstm.py` | CNN (`use_dense_branch` flag) / LSTM (`group_order` flag) |
+| `training/ablations/` (`train_cnn_nodense.py`, `train_lstm_reversed.py`, `train_lstm_shuffled.py`) | Ablation wrappers |
+| `shared/tune.py` | 12-trial search per model (resumable) and `--final` 3-seed runs; ablations via `--final --config-from <base>` |
+| `shared/analyze_results.py` | Cross-model analysis → `results/analysis/` (report .md, CSVs, 3 figures) |
+| `docs/CNN_LSTM_GUIDE.md` | Handoff guide for Cameron |
 
 Fixed for every model: Adam, batch 512, up to 30 epochs, early stopping on val macro-F1 (patience 5), class-weighted cross-entropy, model seed 0 in the search. Trial N uses the same learning rate, dropout and weight decay for all four models (matched comparison).
 

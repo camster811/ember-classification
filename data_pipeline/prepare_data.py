@@ -3,14 +3,15 @@ Steps 2-3: build the 10-family Win32 subset, make the temporal
 train / validation / test split, log-scale and standardize the features
 (fit on training data only), and save small .npy files for both models' code.
 
-Run from anywhere:  python prepare_data.py
+Run from the repo root:  python -m data_pipeline.prepare_data
 """
 import os
 import json
 import numpy as np
 import polars as pl
 
-data_dir = os.path.expanduser("~/ML_FinalProject/data")
+repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+data_dir = os.path.join(repo_root, "data")
 output_dir = os.path.join(data_dir, "prepared")
 num_features = 2568          # EMBER2024 feature vector length
 validation_fraction = 0.15   # most recent 15% of the training period

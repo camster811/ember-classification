@@ -1,7 +1,8 @@
 import os
 import polars as pl
 
-data_dir = os.path.expanduser("~/ML_FinalProject/data")
+repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+data_dir = os.path.join(repo_root, "data")
 pl.Config.set_tbl_rows(30)  # show every row instead of "…"
 
 train_meta = pl.read_parquet(os.path.join(data_dir, "train_metadata.parquet"))

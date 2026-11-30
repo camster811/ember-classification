@@ -1,101 +1,93 @@
 """
-MLP for 10-family malware classification on the prepared EMBER2024 split.
+Transformer for 10-family malware classification on the prepared EMBER2024 split.
 
-Runs:
-  python train_mlp.py --overfit        # sanity check: should reach ~100% on 1,000 training samples
-  python train_mlp.py                  # full training run, scored on validation only
-  python train_mlp.py --test --seed 1  # final run (week 4): also scores the test set
+Each of EMBER's 12 feature groups (header, sections, imports, ...) becomes one token,
+a learned [CLS] token is added in front, and self-attention lets every group
+compare itself against every other group. The [CLS] token's output is classified.
 
-Uses the GPU automatically when PyTorch can see one, otherwise the CPU.
+Runs (same as the MLP):
+  python -m training.train_transformer --overfit        # sanity check on 1,000 training samples
+  python -m training.train_transformer                  # full training run, scored on validation only
+  python -m training.train_transformer --test --seed 1  # final run (week 4): also scores the test set
 """
 import os
-import json
 import time
 import argparse
 import numpy as np
 import torch
 import torch.nn as nn
 from sklearn.metrics import f1_score
-from evaluate import evaluate, data_dir, results_dir
+from shared.evaluate import evaluate, data_dir, results_dir
+from training.train_mlp import get_device, load_split, predict, train_one_epoch
 
 # Default hyperparameters (the week-3 random search will vary these)
 default_config = {
-    "learning_rate": 1e-3,
-    "num_hidden_layers": 3,
-    "hidden_units": 512,
-    "dropout": 0.2,
+    "learning_rate": 3e-4,        # transformers usually need a lower rate than MLPs
+    "token_size": 128,            # size of each feature-group token (must divide by num_heads)
+    "num_heads": 4,
+    "num_layers": 2,
+    "dropout": 0.1,
     "weight_decay": 1e-4,
     "batch_size": 512,
     "max_epochs": 30,
-    "early_stopping_patience": 5,   # stop after this many epochs without a better val macro-F1
+    "early_stopping_patience": 5,
 }
-num_features = 2568
 num_classes = 10
 
+# EMBER2024 feature groups, in column order (sizes add up to 2,568)
+feature_groups = [
+    ("general", 7), ("byte_histogram", 256), ("byte_entropy_histogram", 256),
+    ("strings", 177), ("header", 224), ("sections", 1282), ("imports", 129),
+    ("exports", 74), ("data_directories", 34), ("rich_header", 33),
+    ("authenticode", 8), ("pe_warnings", 88),
+]
 
-class MLP(nn.Module):
-    """Stack of Linear -> ReLU -> Dropout blocks, then a final Linear layer giving 10 class scores."""
 
-    def __init__(self, num_hidden_layers, hidden_units, dropout):
+class FeatureGroupTransformer(nn.Module):
+    def __init__(self, token_size, num_heads, num_layers, dropout):
         super().__init__()
-        layers = []
-        input_size = num_features
-        for _ in range(num_hidden_layers):
-            layers += [nn.Linear(input_size, hidden_units), nn.ReLU(), nn.Dropout(dropout)]
-            input_size = hidden_units
-        layers.append(nn.Linear(input_size, num_classes))
-        self.network = nn.Sequential(*layers)
+        # Column ranges for slicing each group out of the 2,568-feature vector
+        self.group_ranges = []
+        start = 0
+        for _, size in feature_groups:
+            self.group_ranges.append((start, start + size))
+            start += size
+
+        # One linear layer per group turns that group's features into a token.
+        # Because every group has its own projection, the tokens already carry their
+        # group identity, so no separate position embedding is needed.
+        self.group_to_token = nn.ModuleList(nn.Linear(size, token_size) for _, size in feature_groups)
+        self.cls_token = nn.Parameter(torch.zeros(1, 1, token_size))
+
+        encoder_layer = nn.TransformerEncoderLayer(
+            d_model=token_size, nhead=num_heads, dim_feedforward=4 * token_size,
+            dropout=dropout, batch_first=True, norm_first=True)   # norm_first trains more stably
+        self.encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers,
+                                             enable_nested_tensor=False)
+        self.final_norm = nn.LayerNorm(token_size)
+        self.classifier = nn.Linear(token_size, num_classes)
 
     def forward(self, features):
-        return self.network(features)
+        # (batch, 2568) -> (batch, 12 tokens, token_size)
+        tokens = torch.stack([projection(features[:, start:end])
+                              for projection, (start, end) in zip(self.group_to_token, self.group_ranges)], dim=1)
+        # Put the [CLS] token in front -> (batch, 13, token_size)
+        cls_tokens = self.cls_token.expand(len(features), -1, -1)
+        tokens = torch.cat([cls_tokens, tokens], dim=1)
+
+        encoded = self.encoder(tokens)
+        return self.classifier(self.final_norm(encoded[:, 0]))   # classify from the [CLS] output
 
 
-def get_device():
-    if torch.cuda.is_available():
-        torch.backends.cuda.matmul.allow_tf32 = True   # faster matrix math on RTX cards
-        print("Using GPU:", torch.cuda.get_device_name(0))
-        return torch.device("cuda")
-    print("No GPU found, using CPU (much slower)")
-    return torch.device("cpu")
-
-
-def load_split(split_name, device):
-    """Load a split and move it to the device once, so batches don't need copying every step."""
-    features = torch.from_numpy(np.load(os.path.join(data_dir, f"X_{split_name}.npy")))
-    labels = torch.from_numpy(np.load(os.path.join(data_dir, f"y_{split_name}.npy")))
-    return features.to(device), labels.to(device)
-
-
-@torch.no_grad()
-def predict(model, features, batch_size=4096):
-    """Predicted class for every row, computed in batches."""
-    model.eval()
-    predictions = []
-    for start in range(0, len(features), batch_size):
-        scores = model(features[start:start + batch_size])
-        predictions.append(scores.argmax(dim=1))
-    return torch.cat(predictions).cpu().numpy()
-
-
-def train_one_epoch(model, optimizer, loss_function, X_train, y_train, batch_size):
-    """One pass over the training data in a random order. Returns the average loss."""
-    model.train()
-    shuffled_indices = torch.randperm(len(X_train), device=X_train.device)
-    total_loss = 0.0
-    for start in range(0, len(X_train), batch_size):
-        batch_indices = shuffled_indices[start:start + batch_size]
-        optimizer.zero_grad()
-        loss = loss_function(model(X_train[batch_indices]), y_train[batch_indices])
-        loss.backward()
-        optimizer.step()
-        total_loss += loss.item() * len(batch_indices)
-    return total_loss / len(X_train)
+def build_model(config):
+    return FeatureGroupTransformer(config["token_size"], config["num_heads"],
+                                   config["num_layers"], config["dropout"])
 
 
 def train_model(config, X_train, y_train, X_val, y_val, class_weights, device, seed):
-    """Train with early stopping on validation macro-F1. Returns the best model and its training history."""
+    """Same training loop as the MLP: Adam, class-weighted loss, early stopping on val macro-F1."""
     torch.manual_seed(seed)
-    model = MLP(config["num_hidden_layers"], config["hidden_units"], config["dropout"]).to(device)
+    model = build_model(config).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"],
                                  weight_decay=config["weight_decay"])
     loss_function = nn.CrossEntropyLoss(weight=class_weights)
@@ -130,8 +122,8 @@ def overfit_check(device):
     X_small, y_small = X_small[:1000].to(device), y_small[:1000].to(device)
 
     torch.manual_seed(0)
-    model = MLP(num_hidden_layers=3, hidden_units=512, dropout=0.0).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    model = build_model({**default_config, "dropout": 0.0}).to(device)
+    optimizer = torch.optim.Adam(model.parameters(), lr=default_config["learning_rate"])
     loss_function = nn.CrossEntropyLoss()
     for epoch in range(1, 101):
         loss = train_one_epoch(model, optimizer, loss_function, X_small, y_small, batch_size=128)
@@ -166,7 +158,7 @@ if __name__ == "__main__":
     train_seconds = time.time() - start_time
 
     os.makedirs(results_dir, exist_ok=True)
-    model_name = f"mlp_seed{args.seed}"
+    model_name = f"transformer_seed{args.seed}"
     torch.save(model.state_dict(), os.path.join(results_dir, f"{model_name}.pt"))
 
     extra_info = {

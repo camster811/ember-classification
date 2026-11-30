@@ -151,7 +151,7 @@ byte_entropy = np.asarray(X_train[:512, 263:519]).reshape(-1, 1, 16, 16)  # (bat
 
 ---
 
-## How this data was made (`prepare_data.py`)
+## How this data was made (`data_pipeline/prepare_data.py`)
 
 The full pipeline, in order:
 
@@ -162,15 +162,16 @@ The full pipeline, in order:
 3. **Save metadata** (family name, first submission date, file type) to
    `train_metadata.parquet` / `test_metadata.parquet`, row-aligned with the vectorized files.
    This is needed because thrember doesn't save which integer means which family, and drops the dates.
-4. **`prepare_data.py`** (this script):
+4. **`data_pipeline/prepare_data.py`**:
    - memory-maps the vectorized `.dat` files (the full train matrix is about 30 GB; it's never loaded whole),
    - keeps only rows from the 10 families above,
    - sorts the training rows by date and takes the newest 15% as validation,
    - applies log scaling + standardization (fit on train only),
-   - writes everything in this folder.
+   - writes everything to `data/prepared/`.
 
-To re-run it, set `data_dir` at the top of the script to the folder containing
-`X_train.dat`, `X_test.dat` and the two metadata parquet files, then run `python prepare_data.py`.
+To re-run it, put `X_train.dat`, `X_test.dat` and the two metadata parquet files in `data/` at the
+repo root (the script finds it from its own location), then run `python -m data_pipeline.prepare_data`
+from the repo root.
 To change the family list, edit `selected_families` in the script.
 
 **Setup notes:**

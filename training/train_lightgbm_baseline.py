@@ -3,13 +3,13 @@ LightGBM tree baseline on the prepared 10-family split.
 
 Settings start from EMBER2024's own family config (examples/lgbm_config_family.json),
 with class weights and early stopping on the validation set.
-Run:  python train_lightgbm_baseline.py
+Run:  python -m training.train_lightgbm_baseline
 """
 import os
 import time
 import numpy as np
 import lightgbm as lgb
-from evaluate import evaluate, data_dir, results_dir
+from shared.evaluate import evaluate, data_dir, results_dir
 
 num_classes = 10
 max_boosting_rounds = 1000

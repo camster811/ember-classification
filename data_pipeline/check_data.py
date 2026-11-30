@@ -2,7 +2,8 @@ import os
 import numpy as np
 import polars as pl
 
-data_dir = os.path.expanduser("~/ML_FinalProject/data")
+repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+data_dir = os.path.join(repo_root, "data")
 num_features = 2568  # EMBER2024 feature vector length
 
 def open_features(subset):
